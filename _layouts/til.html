@@ -13,7 +13,7 @@ layout: learnings
     {% if page.source_url %}
     <p class="til-source">
       <i class="fas fa-book-open" aria-hidden="true"></i>
-      Source: <a href="{{ page.source_url }}" target="_blank" rel="noopener">{{ page.source_title }}</a>{% if page.source_org %} ({{ page.source_org }}){% endif %}
+      <strong>Credit:</strong> I learned this from <a href="{{ page.source_url }}" target="_blank" rel="noopener">{{ page.source_title }}</a>{% if page.source_org %} by {{ page.source_org }}{% endif %}. This note is my own explanation of the idea; read the original for the full story and details.
     </p>
     {% endif %}
   </div>
