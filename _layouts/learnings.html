@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+  <meta name="author" content="Varadharajan Raghavendran">
+  {% if page.title %}<title>{{ page.title }} – Learnings · Varadharajan R</title>{% else %}<title>{{ site.title }}</title>{% endif %}
+  <meta name="description" content="{{ page.takeaway | default: page.description | default: site.description | strip_html | escape }}">
+  <meta property="og:title" content="{{ page.title | default: site.title | escape }}">
+  <meta property="og:description" content="{{ page.takeaway | default: page.description | default: site.description | strip_html | escape }}">
+  <meta property="og:type" content="{% if page.date %}article{% else %}website{% endif %}">
+  <meta property="og:url" content="{{ page.url | absolute_url }}">
+  <link rel="icon" type="image/png" href="/assets/img/favicon.png">
+  <link rel="alternate" type="application/atom+xml" title="Learnings feed" href="/learnings/feed.xml">
+  <link href="https://fonts.googleapis.com/css?family=Montserrat:400,700,200" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+  <link href="/css/now-ui.css" rel="stylesheet">
+  <link href="/css/portfolio.css" rel="stylesheet">
+  <link href="/css/learnings.css" rel="stylesheet">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="wrapper">
+    {% include sidebar.html %}
+    <div class="main-panel">
+      <nav class="navbar navbar-expand-lg navbar-transparent navbar-absolute" aria-label="Top bar">
+        <div class="container-fluid">
+          <button class="navbar-toggler sidebar-toggler" type="button" aria-label="Toggle sidebar" aria-expanded="false" aria-controls="sidebar">
+            <span class="navbar-toggler-bar bar1"></span><span class="navbar-toggler-bar bar2"></span><span class="navbar-toggler-bar bar3"></span>
+          </button>
+          <span class="navbar-brand">Learnings</span>
+          <div class="collapse navbar-collapse justify-content-end">
+            <ul class="navbar-nav">
+              <li class="nav-item"><a class="nav-link" href="https://github.com/mrchaos10" target="_blank" rel="noopener" aria-label="GitHub profile"><i class="fab fa-github" aria-hidden="true"></i></a></li>
+              <li class="nav-item"><a class="nav-link" href="https://in.linkedin.com/in/varadharajan-raghavendran-bb3299167" target="_blank" rel="noopener" aria-label="LinkedIn profile"><i class="fab fa-linkedin" aria-hidden="true"></i></a></li>
+            </ul>
+          </div>
+        </div>
+      </nav>
+
+      <div class="panel-header panel-header-sm" role="banner">
+        <div class="header-content text-center">
+          <h1 class="header-title-sm">Data Engineering Learnings</h1>
+          <p class="header-subtitle-sm">Short daily notes from what top engineering teams publish &bull; Streaming &bull; CDC &bull; Data platforms</p>
+        </div>
+      </div>
+
+      <main id="main-content" class="content">
+        {{ content }}
+      </main>
+
+      <footer class="footer" role="contentinfo">
+        <div class="container-fluid">
+          <div class="copyright">&copy; <span id="year"></span> Varadharajan Raghavendran</div>
+        </div>
+      </footer>
+    </div>
+  </div>
+  <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+  <script src="/js/sidebar.js"></script>
+  <script src="/js/f1.js"></script>
+</body>
+</html>
