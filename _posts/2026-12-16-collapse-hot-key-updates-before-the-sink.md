@@ -1,6 +1,6 @@
 ---
 layout: til
-title: "Only the last update matters: cutting CDC writes before they reach the database"
+title: "Only the Last Update Matters: Cutting CDC Writes Before They Reach the Database"
 date: 2026-12-16 09:00:00 +0530
 category: Change Data Capture
 tags: [cdc, debezium, kafka, postgres]
@@ -12,28 +12,46 @@ source_url: "https://blog.zepto.com/debezium-at-scale-an-open-source-cdc-story-f
 
 ## Overview
 
-If a target table only keeps the *latest* state of each row, there's no need to write every state the row passed through on the way there.
+In this tutorial, we'll look at a simple way to cut the write load of a change data capture (CDC) pipeline: collapsing repeated updates to the same row before they reach the target database.
 
-In this article, we'll look at why busy rows make change data capture (CDC) pipelines expensive, how collapsing a batch before writing fixes it, and when that trick is safe to use.
+First, we'll pin down the problem with a small batch of real-looking events. Then we'll see how keeping only the latest event per key solves it, how to turn this on in Debezium's JDBC sink, and when it's safe to use.
 
-## An Everyday Picture
+## The Problem
 
-Think of a parcel tracker. A parcel can go from "ordered" to "packed" to "shipped" to "delivered" within a few seconds. Now imagine a helper hands you a stack of slips every few seconds, and your job is to keep a register that shows where each parcel is *right now*.
+**Change data capture** means reading every insert, update and delete from a source database and publishing each one as an event, usually to Kafka. Debezium is a popular tool for this. On the other side, a **sink connector** reads those events in batches and writes them into a target database, such as Postgres.
 
-If one stack has all four slips for the same parcel, copying all four into the register and crossing out three of them is wasted effort. You'd flip through the stack, keep the newest slip for each parcel, and write once.
+Let's take an `orders` table where each row holds the current status of one order. A busy order can change status several times in a few seconds, so a single batch pulled from Kafka often looks like this:
 
-## How CDC Writes Reach the Database
+| Offset | order_id | status    |
+|-------:|---------:|-----------|
+| 500    | 101      | ordered   |
+| 501    | 101      | packed    |
+| 502    | 102      | ordered   |
+| 503    | 101      | shipped   |
+| 504    | 102      | packed    |
+| 505    | 101      | delivered |
 
-A few terms first:
+A plain sink writes all six events, one after another. Order 101 is written four times, and three of those writes are overwritten a moment later. Each one still costs the database a full write, index updates and a commit. Multiply that by every hot row, and the target database spends much of its time on work that doesn't survive the batch.
 
-- **Change data capture (CDC)** means reading every insert, update and delete from a source database and turning them into events. Debezium is a popular tool for this, and it usually publishes those events to Kafka.
-- A **sink connector** reads those events in batches and writes them into a target database.
+There's a second cost. Drivers can usually bundle a batch into one multi-row upsert, which is far cheaper than many small statements. Postgres refuses that bundle when the same key appears twice in it:
 
-Now picture a busy row, like an order changing status. It can show up several times in the same batch. Each copy costs the target database a full write, index updates and a commit, even though only the last copy survives.
+```sql
+INSERT INTO orders (order_id, status)
+VALUES (101, 'ordered'), (101, 'packed'), (102, 'ordered')
+ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status;
 
-## Collapsing the Batch Before the Write
+-- ERROR:  ON CONFLICT DO UPDATE command cannot affect row a second time
+```
 
-The fix is to **collapse the batch first**: keep only the newest event per primary key, then write. The database does one write per row instead of one per event.
+So the sink falls back to slower, row-by-row writes exactly when the load is highest.
+
+Think of a register that shows where each parcel is right now. If a helper hands us four slips for the same parcel in one stack, copying all four and crossing out three is wasted effort. We'd keep the newest slip and write once. That's the question for the rest of this tutorial: how do we make the sink do the same?
+
+## The Solution: Keep Only the Latest Event per Key
+
+Since the target table only stores current state, the sink can **collapse each batch before writing**: for every primary key, keep only the newest event and drop the rest. The table ends up exactly where it would have been, with far fewer writes.
+
+Here's what that does to our batch:
 
 <figure class="lx-fig">
 <svg viewBox="0 0 760 320" role="img" aria-labelledby="f1t">
@@ -62,42 +80,7 @@ The fix is to **collapse the batch first**: keep only the newest event per prima
 <figcaption><b>Figure 1.</b> Without the buffer the sink makes 6 writes. With it, it makes 2, and the table ends up the same.</figcaption>
 </figure>
 
-
-There's a bonus. Database drivers can often bundle a whole batch into one big multi-row insert, which is much cheaper than many small ones. Postgres refuses that kind of insert when the same key appears twice in it, so removing duplicates first is what makes bundling possible.
-
-### Turning It On in Debezium
-
-Zepto's engineering team hit this in production with the Debezium JDBC sink writing into Postgres. They built this per-batch deduplication, contributed it to Debezium, and it's now a connector setting in JDBC sink 2.7.3 and later:
-
-```properties
-# Debezium JDBC sink connector
-use.reduction.buffer=true
-```
-
-Their write-up covers how they found the problem and the tuning around it, and it's worth reading in full.
-
-## A Worked Example
-
-Let's run one small batch through by hand, then see why Postgres cares.
-
-### The Batch
-
-Say the sink pulls these six events from Kafka in one go:
-
-| Offset | order_id | status    |
-|-------:|---------:|-----------|
-| 500    | 101      | ordered   |
-| 501    | 101      | packed    |
-| 502    | 102      | ordered   |
-| 503    | 101      | shipped   |
-| 504    | 102      | packed    |
-| 505    | 101      | delivered |
-
-Without deduplication, that's six writes. Order 101 alone is written four times, and three of those writes are thrown away a moment later.
-
-### Collapsing It in a Few Lines
-
-Here's the idea in plain Python. Events arrive in offset order, so a later event for the same key simply replaces the earlier one:
+The logic fits in a few lines. Events arrive in offset order, so a newer event for the same key simply replaces the older one:
 
 ```python
 batch = [
@@ -118,21 +101,9 @@ print([(r["order_id"], r["status"]) for r in rows])
 # [(101, 'delivered'), (102, 'packed')]
 ```
 
-Six events in, two rows out. In this sketch a delete fits in the same way: if the newest event for a key is a delete, you delete that row once.
+Six events go in and two rows come out. In this sketch, a delete fits the same way: if the newest event for a key is a delete, we delete that row once.
 
-### Why Postgres Needs This for Bundled Writes
-
-Now try sending the raw batch as one multi-row upsert:
-
-```sql
-INSERT INTO orders (order_id, status)
-VALUES (101, 'ordered'), (101, 'packed'), (102, 'ordered')
-ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status;
-
--- ERROR:  ON CONFLICT DO UPDATE command cannot affect row a second time
-```
-
-Postgres won't touch the same row twice inside one statement, because it can't tell which value you meant to keep. After collapsing, every key appears once, so the bundled write goes through:
+Because every key now appears only once, the bundled upsert that failed earlier goes through:
 
 ```sql
 INSERT INTO orders (order_id, status)
@@ -140,14 +111,27 @@ VALUES (101, 'delivered'), (102, 'packed')
 ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status;
 ```
 
+## Enabling It in the Debezium JDBC Sink
+
+Zepto's engineering team hit this problem in production with the Debezium JDBC sink writing into Postgres. They built per-batch deduplication, contributed it to Debezium, and it's now a connector setting in JDBC sink 2.7.3 and later:
+
+```properties
+# Debezium JDBC sink connector
+use.reduction.buffer=true
+```
+
+Duplicates only collapse when they land in the same batch, so batch size and how long the consumer waits to fill a batch decide how much this saves. Zepto's write-up covers how they found the problem and the tuning around it, and it's worth reading in full.
+
 ## When to Use It, and When Not To
 
+This technique depends entirely on what the target table means:
+
 - **Good fit:** tables that hold current state, like order status, inventory counts or user profiles.
-- **Bad fit:** anything that needs every step, like an audit trail or an event history. Deduplicating there would quietly throw away the history you need.
-- **Check first:** duplicates only collapse if they land in the same batch, so batch size and how long the consumer waits to fill a batch matter.
+- **Bad fit:** anything that needs every step, like an audit trail or an event history. Deduplicating there would quietly throw away the history we need.
+- **Check first:** how often the same key repeats within one batch. If keys rarely repeat, the savings are small.
 
 ## Conclusion
 
-In this article, we saw that a CDC sink often pays for updates that are overwritten a moment later, and that keeping only the newest event per key in each batch removes that cost.
+In this article, we saw how hot rows make a CDC sink pay for updates that are overwritten almost immediately, and how that also blocks bundled upserts in Postgres. Keeping only the newest event per primary key in each batch removes both costs, and Debezium's JDBC sink offers it as a single setting.
 
-My takeaway: before paying for a bigger database, look at how much of its work comes from updates that don't survive the batch.
+The key takeaway: before paying for a bigger database, it's worth measuring how much of its work comes from updates that don't survive the batch.

@@ -1,10 +1,10 @@
 ---
 layout: til
-title: "Kafka partitions don't have to be your unit of work: a look at consumer proxies"
+title: "Kafka Partitions Don't Have to Be Your Unit of Work: A Look at Consumer Proxies"
 date: 2026-12-18 09:00:00 +0530
 category: Kafka
 tags: [kafka, streaming, consumers]
-takeaway: "A partition decides the order messages are stored in, not how many you can work on at once. Track which offsets are done one by one, and you can process many messages from the same partition in parallel."
+takeaway: "A partition decides the order messages are stored in, not how many we can work on at once. Track which offsets are done one by one, and many messages from the same partition can be processed in parallel."
 source_title: "Introducing uFowarder: The Consumer Proxy for Kafka Async Queuing"
 source_org: "Uber Engineering"
 source_url: "https://www.uber.com/en-GB/blog/introducing-ufowarder/"
@@ -12,30 +12,21 @@ source_url: "https://www.uber.com/en-GB/blog/introducing-ufowarder/"
 
 ## Overview
 
-With a normal Kafka consumer, the number of partitions caps how much work you can do in parallel. A consumer proxy breaks that link by handing out messages one at a time and keeping its own record of which ones are finished.
+In this tutorial, we'll look at consumer proxies, a way to process Kafka messages with far more parallelism than the number of partitions allows.
 
-In this article, we'll start with how a normal consumer works, see where the partition limit hurts, and then walk through what a consumer proxy changes and what it costs.
+We'll start with the problem: why a normal consumer group can't scale past its partition count, and how one slow message stalls everything behind it. Then we'll see how a proxy changes the model, build a small offset tracker to watch it work, and weigh the trade-offs.
 
-## An Everyday Picture
+## The Problem
 
-Picture a supermarket with four checkout lanes, and a rule that each lane has exactly one cashier. On a busy day you can't open a fifth lane, so hiring more cashiers doesn't help. Worse, if one customer at the front of a lane has a problem with their card, everyone behind them waits.
+A quick recap of the terms we need. A Kafka **topic** is split into **partitions**, and each partition is an ordered list of messages identified by an **offset**. In a **consumer group**, each partition is read by exactly one consumer at a time. When a consumer **commits** an offset, it tells Kafka that everything up to that point is handled, so a restart picks up from there.
 
-Now imagine a different shop. Customers take a number, and any free cashier calls the next number. Ten cashiers can serve one queue. A stuck customer is moved aside to a help desk, and everyone else keeps moving. The shop just keeps a board showing which numbers have been served.
+Now let's take a concrete case. An `orders` topic has 4 partitions, and handling each message means calling a payment service that takes about 200 ms. That gives us two problems.
 
-That second shop is the consumer proxy idea.
+**Parallelism is capped by the partition count.** Only 4 consumers can do work, one per partition. Each handles about 5 messages a second, so the whole group tops out near 20 messages a second. Starting a fifth consumer changes nothing, because there's no partition left for it.
 
-## How a Normal Kafka Consumer Works
+**One slow message blocks its whole partition.** If the payment call for one message hangs for 30 seconds, the consumer for that partition waits. Every message behind it waits too, and the commit can't move. This is called **head-of-line blocking**.
 
-- A Kafka **topic** is split into **partitions**. Each partition is an ordered list of messages, and each message has a position number called an **offset**.
-- In a **consumer group**, each partition is read by only one consumer at a time. Four partitions means at most four consumers doing work, however many you start.
-- When a consumer **commits** an offset, it is telling Kafka: "everything up to here is handled". If it crashes, the next consumer starts from the last commit.
-
-## Where the Partition Limit Hurts
-
-That model works well when handling a message is quick. It hurts when each message means a slow call to a database or another service:
-
-- **You can't add more workers than partitions.** Extra consumers in the group just sit idle.
-- **One bad message holds up the rest.** A slow or broken message at the front blocks the commit for everything behind it. This is called **head-of-line blocking**.
+Here's what that looks like:
 
 <figure class="lx-fig">
 <svg viewBox="0 0 760 270" role="img" aria-labelledby="f2t">
@@ -65,16 +56,21 @@ That model works well when handling a message is quick. It hurts when each messa
 <figcaption><b>Figure 1.</b> A normal consumer group. Parallelism is capped by the partition count, and one slow message stalls its whole partition.</figcaption>
 </figure>
 
+It's like a supermarket with four lanes and a rule of one cashier per lane. Hiring a fifth cashier doesn't help, and one customer with a card problem holds up the whole lane. So the question is: how do we let many workers share one partition without losing track of what's been handled?
 
-## What a Consumer Proxy Changes
+## The Solution: A Consumer Proxy
 
-Uber's answer is a shared service that sits between Kafka and the teams that consume from it. They built it as uForwarder and later open-sourced it.
+Uber's engineers solved this with uForwarder, a shared service that sits between Kafka and the services that consume from it. They later open-sourced it. The model works in five steps:
 
 1. **The proxy reads from Kafka.** Service teams no longer run Kafka consumers or tune their settings.
-2. **It pushes each message to your service as a normal request** (over gRPC). Your service just answers "done" or "failed", like any API.
-3. **Many messages from one partition are in flight at once.** That is how you get past the partition limit.
-4. **It tracks completion offset by offset.** Because messages finish out of order, the proxy only commits up to the first offset that isn't done yet. Like the board in the shop: you can only say "served up to number 41" once 41 itself is served.
+2. **It pushes each message to our service as a normal request**, over gRPC. The service answers "done" or "failed", like any API.
+3. **Many messages from one partition are in flight at once.** This is how the proxy gets past the partition limit.
+4. **It tracks completion offset by offset.** Messages finish out of order, so the proxy commits only up to the first offset that isn't finished yet.
 5. **Stuck messages get moved aside.** Failed messages are retried, and ones that keep failing go to a **dead-letter queue**, a side topic for messages that need a human to look at them.
+
+Uber also watches for one specific pattern: nearly everything in flight is finished, but a few stragglers at the front are holding up the commit. When the proxy sees that, it gives up on the stragglers, moves them to the dead-letter queue and lets the partition move on.
+
+Here's the same partition flowing through a proxy:
 
 <figure class="lx-fig">
 <svg viewBox="0 0 760 290" role="img" aria-labelledby="f3t">
@@ -102,7 +98,7 @@ Uber's answer is a shared service that sits between Kafka and the teams that con
 <path class="d-line-acc" d="M486,80 L562,58" marker-end="url(#f3b)"/>
 <path class="d-line-acc" d="M486,104 L562,106" marker-end="url(#f3b)"/>
 <path class="d-line-acc" d="M486,128 L562,154" marker-end="url(#f3b)"/>
-<text class="d-th" x="570" y="24">Your service (gRPC)</text>
+<text class="d-th" x="570" y="24">Service instances (gRPC)</text>
 <rect class="d-acc" x="570" y="40" width="170" height="34" rx="6"/><text class="d-t" x="584" y="62">instance 1</text>
 <rect class="d-acc" x="570" y="88" width="170" height="34" rx="6"/><text class="d-t" x="584" y="110">instance 2</text>
 <rect class="d-acc" x="570" y="136" width="170" height="34" rx="6"/><text class="d-t" x="584" y="158">instance 3</text>
@@ -114,17 +110,11 @@ Uber's answer is a shared service that sits between Kafka and the teams that con
 <figcaption><b>Figure 2.</b> With a proxy, one partition feeds many service instances at once. The tracker only commits up to the first offset that isn't finished.</figcaption>
 </figure>
 
-### Spotting Head-of-Line Blocking
+In the supermarket picture, customers now take a number and any free cashier calls the next one. A board shows which numbers have been served, and the shop can only say "served up to 41" once number 41 itself is done.
 
-Uber also watches for one pattern: almost everything in flight is done, but a few stragglers at the front are holding up the commit. When it sees that, it gives up on the stragglers, moves them to the dead-letter queue and lets the partition move on.
+## Tracking Offsets That Finish Out of Order
 
-## A Worked Example
-
-Let's build a tiny version of the offset tracker to see how the commit moves when messages finish out of order.
-
-### The Tracker
-
-The rule is simple: you may only commit an offset once it and every offset before it are finished.
+The offset tracker is the heart of the proxy, so let's build a small one. The rule is simple: an offset can be committed only once it and every offset before it are finished:
 
 ```python
 class OffsetTracker:
@@ -140,9 +130,7 @@ class OffsetTracker:
             self.done.remove(self.committed)
 ```
 
-### Messages Finishing Out of Order
-
-Seven workers pick up offsets 40 to 46 at the same time. Offset 41 calls a payment service that's having a bad day:
+Now let's say seven workers pick up offsets 40 to 46 at the same time, and the payment call for offset 41 is slow. The commit moves like this:
 
 | Step | Finished        | Safe to commit up to |
 |-----:|-----------------|---------------------:|
@@ -150,6 +138,8 @@ Seven workers pick up offsets 40 to 46 at the same time. Offset 41 calls a payme
 | 2    | 42, 43, 44      | 40                   |
 | 3    | 45, 46          | 40                   |
 | 4    | 41 (finally)    | 46                   |
+
+We can check it with the tracker:
 
 ```python
 tracker = OffsetTracker(first_offset=40)
@@ -161,11 +151,13 @@ tracker.ack(41)            # 41 finishes, or is moved to the dead-letter queue
 print(tracker.committed)   # 46
 ```
 
-Six of seven messages were done at step 3, yet the commit couldn't move. That's head-of-line blocking in one table. Moving 41 to the dead-letter queue counts as finishing it, which is why the proxy can unblock the partition.
+Six of seven messages were finished at step 3, yet the commit couldn't move. Moving 41 to the dead-letter queue counts as finishing it, which is exactly how the proxy unblocks the partition.
 
-### Making the Handler Safe to Run Twice
+## The Trade-offs
 
-If the proxy crashes at step 3, Kafka still has 40 as the last commit. On restart, 42 to 46 are delivered again. One common fix is to record each message you've handled and skip repeats, in the same transaction as the real work:
+A proxy solves the scaling problem, but it brings costs we need to plan for.
+
+**Duplicates after a crash.** If the proxy crashes at step 3, Kafka still has 40 as the last commit, so offsets 42 to 46 are delivered again on restart. Handlers need to be safe to run twice (idempotent). One common way is to record each handled message in the same transaction as the real work, and skip repeats:
 
 ```sql
 -- processed_messages has a primary key on (topic, kafka_partition, kafka_offset)
@@ -173,22 +165,22 @@ If the proxy crashes at step 3, Kafka still has 40 as the last commit. On restar
 INSERT INTO processed_messages (topic, kafka_partition, kafka_offset)
 VALUES ('orders', 0, 42)
 ON CONFLICT DO NOTHING;
--- 0 rows inserted means you've seen this message before: skip the work
+-- 0 rows inserted means we've seen this message before: skip the work
 ```
 
-## The Trade-offs
+**Ordering.** Kafka keeps messages in order within a partition, and parallel processing gives that up. If the order of events for the same customer or account matters, this model needs extra care. This point is my own, not something Uber's post covers.
 
-- **Duplicates after a crash.** If offset 41 is stuck but 42 to 60 are done, the commit stays at 40. A crash means 42 to 60 get delivered again. Your handler has to be safe to run twice on the same message (idempotent).
-- **Ordering.** Kafka keeps messages in order within a partition. Processing them in parallel gives that up. If the order of events for the same customer or account matters to you, this model needs extra care. That point is my own, not something Uber's post covers.
-- **One more system to run.** You are swapping a client library for a shared service with its own scaling, limits and failure modes.
+**One more system to run.** We're swapping a client library for a shared service with its own scaling, limits and failure modes.
 
 ## When to Use It, and When Not To
 
-- **Good fit:** queue-style work where each message is independent and handling it is slow, like calling an external API, sending notifications or enriching records.
-- **Bad fit:** stream processing where strict order matters, or where handling a message is so fast that the extra network hop costs more than it saves.
+The fit depends on how slow and how independent each message is:
+
+- **Good fit:** queue-style work where each message stands alone and handling it is slow, like calling an external API, sending notifications or enriching records.
+- **Bad fit:** stream processing where strict order matters, or work so fast that the extra network hop costs more than it saves.
 
 ## Conclusion
 
-In this article, we saw that a consumer group ties parallelism to partition count, and that a consumer proxy unties them by tracking completion per offset.
+In this article, we saw that a consumer group ties parallelism to the partition count and lets one slow message stall a whole partition. A consumer proxy breaks that link by pushing messages to services as requests and committing only up to the first unfinished offset, with a dead-letter queue for messages that won't finish.
 
-My takeaway: a partition is a unit of ordering and storage. It doesn't have to be the unit of work. When consumers are slow, the fix isn't always more partitions.
+The key takeaway: a partition is a unit of ordering and storage, not necessarily the unit of work. When consumers are slow, more partitions isn't the only fix.

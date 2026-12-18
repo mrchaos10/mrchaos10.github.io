@@ -23,6 +23,22 @@
 # 9. Add a "Worked Example" section: small sample data (a table) plus a short code,
 #    SQL or config snippet you wrote yourself, with the output, so a reader can follow
 #    the idea step by step.
+#
+# STRUCTURE AND STYLE (adapted from Baeldung's writing guidelines for authors,
+# https://www.baeldung.com/contribution-guidelines, credited in the site footer)
+# 10. Overview first: the goal and what the tutorial covers, in 2 or 3 short
+#     paragraphs. Call the post a "tutorial" here.
+# 11. The Problem second, and make it concrete: a small scenario with real-looking
+#     data, what goes wrong and what it costs. End it with the question the rest of
+#     the post answers.
+# 12. Conclusion last: "In this article, we saw ..." summarising each section, then
+#     the key takeaway. Call the post an "article" here. Don't just repeat the title.
+# 13. Write with "we", not "you". Prefer active voice, short sentences, and one idea
+#     per paragraph. Contractions are fine.
+# 14. Introduce every code block, table, diagram and image with a sentence that ends
+#     in a colon. No filler like "Now let's see the code" before it.
+# 15. Headings in Title Case. Never put two headings in a row with no text between
+#     them, and don't make a sub-section out of one paragraph and one snippet.
 layout: til
 title: "The idea, as a plain claim in your own words"
 date: YYYY-MM-DD 09:00:00 +0530
@@ -35,21 +51,32 @@ source_url: "https://..."
 ---
 
 <!-- Section headings are numbered automatically (1., 2., 2.1.) and listed in the Contents sidebar.
-     Use ## for sections and ### for sub-sections. Keep Overview first and Conclusion last. -->
+     Use ## for sections and ### for sub-sections. Keep this order:
+     Overview, The Problem, The Solution, a worked example, trade-offs or when to use it, Conclusion. -->
 
 ## Overview
 
-One sentence on the idea, no jargon. Then one line: "In this article, we'll ..." saying what the reader will learn.
+In this tutorial, we'll look at <the idea in one plain sentence>.
 
-## An Everyday Picture
+First, we'll <state the problem>. Then we'll <how the idea solves it>, <the worked example>, and <when to use it>.
 
-Your own analogy or small example that a junior engineer would get straight away.
+## The Problem
 
-## How It Works
+Define only the terms a reader needs, in a sentence each.
 
-Explain the real mechanism. Define each term the first time it appears.
-Add sub-sections with ### if it helps. A short code or config block of your own is welcome;
-never paste the source's code.
+Then set up one concrete scenario with sample data, introduced with a colon:
+
+| Column | Column |
+|--------|--------|
+| value  | value  |
+
+Say exactly what goes wrong and what it costs (time, writes, money, failures). Add a short
+everyday analogy if it helps. End with the question the rest of the post answers:
+"So the question is: how do we ...?"
+
+## The Solution: <Name of the Idea>
+
+Explain the mechanism in your own words. Introduce the diagram with a sentence ending in a colon:
 
 <!-- Required: at least one diagram. Starter (copy, rename the ids, then edit).
      Classes: boxes d-box d-acc d-kw d-ok d-bad d-wait, faded group d-dim,
@@ -68,21 +95,27 @@ never paste the source's code.
 <figcaption><b>Figure 1.</b> One sentence on what to notice.</figcaption>
 </figure>
 
+Say who wrote about it and the situation they were in, in two or three sentences of your own,
+and point readers to the original for the details. (The credit box is added automatically.)
+
 ## A Worked Example
 
-Required. Walk through one small, concrete case: a table of sample data, then a short
-snippet of your own (code, SQL or config) and its output. Show the before and after.
+Required. Run the scenario from The Problem through the solution: a short snippet of your own
+(code, SQL or config), introduced with a colon, then its output and what changed:
 
-## Where I Came Across It
-
-Two or three sentences on who wrote about it and the situation they were in, in your words.
-Point readers to the original for the details. (The credit box at the end is added automatically.)
+```python
+# your own code
+```
 
 ## When to Use It, and When Not To
+
+One sentence introducing the list, ending in a colon:
 
 - **Good fit:** ...
 - **Bad fit:** ...
 
 ## Conclusion
 
-"In this article, we saw ..." in one or two sentences, then your own takeaway.
+In this article, we saw <one sentence per main section>.
+
+The key takeaway: <your own view in one or two sentences>.
