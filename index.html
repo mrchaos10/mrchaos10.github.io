@@ -486,6 +486,13 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);fon
           <i class="fas fa-file-alt file-icon md-icon"></i>
           <span class="tree-name" style="margin-left:5px">Contact.md</span>
         </div>
+        <div class="tree-section">Blog</div>
+        <div class="tree-item" id="tree-learnings" onclick="openFile('learnings')" title="Data engineering articles">
+          <span style="width:16px;display:inline-block"></span>
+          <i class="fas fa-folder folder-icon"></i>
+          <span class="tree-name" style="margin-left:5px">learnings/</span>
+          <span style="font-size:9px;color:#4ec9b0;border:1px solid #4ec9b0;border-radius:3px;padding:0 4px;margin-left:4px">NEW</span>
+        </div>
         <div class="tree-section">Resources</div>
         <div class="tree-item" onclick="window.open('Resume.pdf','_blank')">
           <span style="width:16px;display:inline-block"></span>
@@ -592,6 +599,8 @@ const COMMANDS = [
   {cmd:'/certs',          desc:'Alias \u2192 /certifications'},
   {cmd:'/contact',        desc:'Open Contact.md'},
   {cmd:'/resume',         desc:'Download Resume PDF'},
+  {cmd:'/learnings',      desc:'Open the data engineering blog'},
+  {cmd:'/blog',           desc:'Alias \u2192 /learnings'},
   {cmd:'/help',           desc:'Show available commands'},
   {cmd:'ls',              desc:'List all sections'},
   {cmd:'whoami',          desc:'Quick identity summary'},
@@ -633,6 +642,7 @@ function renderWelcome() {
     launchItem('skills','Skills','skills.json','/skills','fa-layer-group','#ffc66d') +
     launchItem('certifications','Certifications','Certifications.md','/certifications','fa-certificate','#bbb529') +
     launchItem('contact','Contact','Contact.md','/contact','fa-envelope','#9876aa') +
+    launchItem('learnings','Learnings (blog)','learnings/','/learnings','fa-book-open','#4b9fea') +
     '</div>' +
     '<div class="welcome-tip">' +
       '<div class="tip-title"><i class="fas fa-lightbulb" style="margin-right:6px"></i>Getting Started</div>' +
@@ -957,6 +967,7 @@ function renderContact() {
 /* ── TAB MANAGEMENT ── */
 function openFile(file) {
   if(file === 'resume') { window.open('Resume.pdf','_blank'); return; }
+  if(file === 'learnings') { window.location.href = 'learnings/'; return; }
   if(!FILES[file]) return;
   if(!openTabs.includes(file)) {
     openTabs.push(file);
@@ -1049,7 +1060,7 @@ function execCommand(raw) {
     termPrint('<span style="color:#ffc66d">Available sections:</span>');
     [['About.md','/about'],['Experience.java','/experience'],['Education.md','/education'],
      ['Projects.ts','/projects'],['skills.json','/skills'],['Certifications.md','/certifications'],
-     ['Contact.md','/contact'],['Resume.pdf','/resume']
+     ['Contact.md','/contact'],['Resume.pdf','/resume'],['learnings/','/learnings']
     ].forEach(function(pair){
       termPrint('  <span style="color:#6a8759">'+pair[0].padEnd(24)+'</span><span style="color:#6c7b8b">'+pair[1]+'</span>');
     });
@@ -1069,12 +1080,16 @@ function execCommand(raw) {
     '/about':'about','/experience':'experience','/education':'education',
     '/projects':'projects','/skills':'skills','/certifications':'certifications',
     '/certs':'certifications','/contact':'contact','/resume':'resume',
+    '/learnings':'learnings','/blog':'learnings',
   };
   if(fileMap[cmd]){
     var file = fileMap[cmd];
     if(file==='resume'){
       termPrint('<span style="color:#6a8759">Opening Resume.pdf&hellip;</span>');
       window.open('Resume.pdf','_blank');
+    } else if(file==='learnings'){
+      termPrint('<span style="color:#6a8759">cd learnings/ &mdash; opening the blog&hellip;</span>');
+      openFile('learnings');
     } else {
       termPrint('<span style="color:#6a8759">Opening '+FILES[file].label+'&hellip;</span>');
       openFile(file);

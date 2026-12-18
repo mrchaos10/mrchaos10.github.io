@@ -1,25 +1,80 @@
 ---
 layout: learnings
 ---
-<article class="card til-post" aria-labelledby="til-title">
-  <div class="card-body">
-    <p class="til-meta">
-      <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%d %b %Y" }}</time>
-      {% for tag in page.tags %}<span class="til-tag">{{ tag }}</span>{% endfor %}
-    </p>
-    <h2 id="til-title" class="til-title">{{ page.title }}</h2>
-    {% if page.takeaway %}<p class="til-takeaway"><strong>Takeaway:</strong> {{ page.takeaway }}</p>{% endif %}
-    <div class="til-body">{{ content }}</div>
-    {% if page.source_url %}
-    <p class="til-source">
-      <i class="fas fa-book-open" aria-hidden="true"></i>
-      <strong>Credit:</strong> I learned this from <a href="{{ page.source_url }}" target="_blank" rel="noopener">{{ page.source_title }}</a>{% if page.source_org %} by {{ page.source_org }}{% endif %}. This note is my own explanation of the idea; read the original for the full story and details.
-    </p>
+{% assign words = content | strip_html | number_of_words %}{% assign mins = words | divided_by: 220 | plus: 1 %}
+{% assign cat = page.category | default: 'Data Engineering' %}
+<div class="lx-article-wrap">
+  <article class="lx-article" aria-labelledby="lx-title">
+    <nav class="lx-crumbs" aria-label="Breadcrumb">
+      <a href="/">Home</a><span aria-hidden="true">›</span>
+      <a href="/learnings/">Learnings</a><span aria-hidden="true">›</span>
+      <a href="/learnings/#{{ cat | slugify }}">{{ cat }}</a>
+    </nav>
+    <a class="lx-cat" href="/learnings/#{{ cat | slugify }}">{{ cat }}</a>
+    <h1 id="lx-title" class="lx-title">{{ page.title }}</h1>
+    <div class="lx-meta">
+      <span class="lx-avatar" aria-hidden="true">VR</span>
+      <span>{{ site.author }}</span>
+      <span class="lx-sep" aria-hidden="true">·</span>
+      <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%B %-d, %Y" }}</time>
+      <span class="lx-sep" aria-hidden="true">·</span>
+      <span><i class="far fa-clock" aria-hidden="true"></i> {{ mins }} min read</span>
+    </div>
+
+    {% if page.takeaway %}
+    <aside class="lx-tldr" aria-label="Summary">
+      <div class="lx-tldr-label">// TL;DR</div>
+      <p>{{ page.takeaway }}</p>
+    </aside>
     {% endif %}
-  </div>
-  <div class="card-footer til-nav">
-    {% if page.previous %}<a href="{{ page.previous.url }}">&larr; {{ page.previous.title }}</a>{% else %}<span></span>{% endif %}
-    <a href="/learnings/">All learnings</a>
-    {% if page.next %}<a href="{{ page.next.url }}">{{ page.next.title }} &rarr;</a>{% else %}<span></span>{% endif %}
-  </div>
-</article>
+
+    <details class="lx-toc-mobile">
+      <summary>Contents</summary>
+      <ol class="lx-toc-list" data-toc></ol>
+    </details>
+
+    <div class="lx-body" id="lxBody">
+      {{ content }}
+    </div>
+
+    {% if page.source_url %}
+    <section class="lx-credit" aria-labelledby="lx-credit-title">
+      <h2 id="lx-credit-title" class="lx-credit-title"><i class="fas fa-book-open" aria-hidden="true"></i> Source and credit</h2>
+      <p>I learned this from <a href="{{ page.source_url }}" target="_blank" rel="noopener">{{ page.source_title }}</a>{% if page.source_org %} by {{ page.source_org }}{% endif %}. This article is my own explanation of the idea, written for engineers meeting it for the first time. Read the original for the full story, numbers and details.</p>
+    </section>
+    {% endif %}
+
+    {% if page.tags %}
+    <div class="lx-tags" aria-label="Tags">{% for tag in page.tags %}<span class="lx-tag">#{{ tag }}</span>{% endfor %}</div>
+    {% endif %}
+
+    <nav class="lx-pager" aria-label="More articles">
+      {% if page.previous %}<a class="lx-pager-item" href="{{ page.previous.url }}"><span class="lx-pager-dir">← Previous</span><span class="lx-pager-title">{{ page.previous.title }}</span></a>{% else %}<span></span>{% endif %}
+      {% if page.next %}<a class="lx-pager-item lx-pager-next" href="{{ page.next.url }}"><span class="lx-pager-dir">Next →</span><span class="lx-pager-title">{{ page.next.title }}</span></a>{% else %}<span></span>{% endif %}
+    </nav>
+
+    {% assign related = site.posts | where: "category", page.category %}
+    {% if related.size > 1 %}
+    <section class="lx-related" aria-labelledby="lx-related-title">
+      <h2 id="lx-related-title" class="lx-related-title">More on {{ cat }}</h2>
+      <ul>
+      {% for post in related limit: 4 %}{% if post.url != page.url %}
+        <li><a href="{{ post.url }}">{{ post.title }}</a></li>
+      {% endif %}{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </article>
+
+  <aside class="lx-sidebar" aria-label="On this page">
+    <div class="lx-toc">
+      <div class="lx-toc-title">Contents</div>
+      <ol class="lx-toc-list" data-toc></ol>
+    </div>
+    <div class="lx-side-card">
+      <div class="lx-side-label">About the author</div>
+      <p>Staff engineer at Visa, working on Java, Kafka and AWS platforms. I write these to understand ideas properly, and to make them easier for the next engineer.</p>
+      <a href="/">See portfolio →</a>
+    </div>
+  </aside>
+</div>

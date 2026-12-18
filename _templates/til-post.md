@@ -18,6 +18,7 @@
 layout: til
 title: "The idea, as a plain claim in your own words"
 date: YYYY-MM-DD 09:00:00 +0530
+category: Kafka   # one of: Kafka, Change Data Capture, Streaming, Data Platforms, Databases (or a new one)
 tags: [cdc, kafka]
 takeaway: "The one sentence you want a reader to remember."
 source_title: "Exact title of the article you learned from"
@@ -25,27 +26,33 @@ source_org: "Company or team that published it"
 source_url: "https://..."
 ---
 
-## The idea in one line
+<!-- Section headings are numbered automatically (1., 2., 2.1.) and listed in the Contents sidebar.
+     Use ## for sections and ### for sub-sections. Keep Overview first and Conclusion last. -->
 
-One sentence, no jargon.
+## Overview
 
-## An everyday picture
+One sentence on the idea, no jargon. Then one line: "In this article, we'll ..." saying what the reader will learn.
+
+## An Everyday Picture
 
 Your own analogy or small example that a junior engineer would get straight away.
 
-## What this looks like in practice
+## How It Works
 
 Explain the real mechanism. Define each term the first time it appears.
+Add sub-sections with ### if it helps. A short code or config block of your own is welcome;
+never paste the source's code.
 
-## Where I came across it
+## Where I Came Across It
 
-Two or three sentences on who wrote about it and the situation they were in, in your words. Point readers to the original for the details.
+Two or three sentences on who wrote about it and the situation they were in, in your words.
+Point readers to the original for the details. (The credit box at the end is added automatically.)
 
-## When to use it, and when not to
+## When to Use It, and When Not To
 
 - **Good fit:** ...
 - **Bad fit:** ...
 
-## What I'm taking away
+## Conclusion
 
-One or two sentences of your own opinion.
+"In this article, we saw ..." in one or two sentences, then your own takeaway.

@@ -1,24 +1,55 @@
 ---
 layout: learnings
-title: All notes
-description: Short daily notes on data engineering, from what top engineering teams publish.
+title: Data Engineering Learnings
+description: Deep dives into data engineering ideas from teams that run them in production, explained simply and credited to the source.
 ---
-<section aria-labelledby="til-list-heading">
-  <h2 id="til-list-heading" class="section-title">Latest learnings</h2>
-  <p class="til-intro">One short note a day on something I learned about data engineering, usually from a team that runs it in production. Each note links to the original write-up. <a href="/learnings/feed.xml">Subscribe via RSS</a>.</p>
-  {% for post in site.posts %}
-  <article class="card til-card">
-    <div class="card-body">
-      <p class="til-meta">
-        <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%d %b %Y" }}</time>
-        {% for tag in post.tags %}<span class="til-tag">{{ tag }}</span>{% endfor %}
-      </p>
-      <h3 class="til-card-title"><a href="{{ post.url }}">{{ post.title }}</a></h3>
-      {% if post.takeaway %}<p class="til-card-takeaway">{{ post.takeaway }}</p>{% endif %}
-      {% if post.source_org %}<p class="til-card-source">From {{ post.source_org }}</p>{% endif %}
+{% assign posts = site.posts %}
+{% assign groups = posts | group_by: "category" %}
+<section class="lx-hero">
+  <div class="lx-hero-inner">
+    <div class="lx-prompt"><span class="lx-c-acc">varadharajan</span><span class="lx-c-dim">@</span><span class="lx-c-teal">portfolio</span>:~$ <span class="lx-c-text">ls learnings/ --sort=newest</span><span class="lx-caret" aria-hidden="true"></span></div>
+    <h1 class="lx-hero-title">Data Engineering <span class="lx-c-fn">Learnings</span></h1>
+    <p class="lx-hero-sub">Deep dives into ideas from engineering teams that run data systems in production: streaming, change data capture and data platforms. Each one is explained in plain words for engineers meeting it for the first time, and credits the original write-up.</p>
+    <div class="lx-hero-stats">
+      <span><strong>{{ posts.size }}</strong> articles</span>
+      <span><strong>{{ groups.size }}</strong> categories</span>
+      <a href="/learnings/feed.xml"><i class="fas fa-rss" aria-hidden="true"></i> Subscribe</a>
     </div>
-  </article>
-  {% else %}
-  <p>First note coming soon.</p>
-  {% endfor %}
+  </div>
 </section>
+
+<div class="lx-list-wrap">
+  <div class="lx-filters" id="categories">
+    <label class="lx-search">
+      <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
+      <input id="lxSearch" type="search" placeholder="Search articles, e.g. kafka, debezium" aria-label="Search articles">
+    </label>
+    <div class="lx-chips" role="group" aria-label="Filter by category">
+      <button type="button" class="lx-chip is-active" data-cat="all">All <span>{{ posts.size }}</span></button>
+      {% for g in groups %}{% assign gname = g.name | default: 'Data Engineering' %}
+      <button type="button" class="lx-chip" data-cat="{{ gname | slugify }}">{{ gname }} <span>{{ g.size }}</span></button>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="lx-cards" id="lxCards">
+  {% for post in posts %}
+    {% assign pcat = post.category | default: 'Data Engineering' %}
+    {% assign ptags = post.tags | join: ' ' %}{% assign pwords = post.content | strip_html | number_of_words %}{% assign pmins = pwords | divided_by: 220 | plus: 1 %}
+    <article class="lx-card{% if forloop.first %} lx-card-featured{% endif %}" data-cat="{{ pcat | slugify }}" data-text="{{ post.title | append: ' ' | append: post.takeaway | append: ' ' | append: pcat | append: ' ' | append: post.source_org | append: ' ' | append: ptags | downcase | escape }}">
+      {% if forloop.first %}<div class="lx-card-flag">Latest</div>{% endif %}
+      <div class="lx-card-top">
+        <span class="lx-cat lx-cat-sm">{{ pcat }}</span>
+        <span class="lx-card-date"><time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%b %-d, %Y" }}</time> · {{ pmins }} min read</span>
+      </div>
+      <h2 class="lx-card-title"><a href="{{ post.url }}">{{ post.title }}</a></h2>
+      {% if post.takeaway %}<p class="lx-card-text">{{ post.takeaway }}</p>{% endif %}
+      <div class="lx-card-foot">
+        {% if post.source_org %}<span class="lx-card-src"><i class="fas fa-book-open" aria-hidden="true"></i> Inspired by {{ post.source_org }}</span>{% endif %}
+        <a class="lx-card-more" href="{{ post.url }}" aria-label="Read {{ post.title | escape }}">Read article →</a>
+      </div>
+    </article>
+  {% endfor %}
+  </div>
+  <p class="lx-empty" id="lxEmpty" hidden>No articles match that search yet.</p>
+</div>
