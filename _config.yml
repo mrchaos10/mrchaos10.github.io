@@ -1,0 +1,14 @@
+# Jekyll settings for the Learnings microblog.
+# The existing .html pages have no front matter, so Jekyll copies them unchanged.
+title: "Varadharajan Raghavendran – Learnings"
+description: "Short daily notes on data engineering: streaming, CDC, data platforms, from what top engineering teams publish."
+url: "https://mrchaos10.github.io"
+author: "Varadharajan Raghavendran"
+permalink: /learnings/:year/:month/:day/:title/
+markdown: kramdown
+kramdown:
+  input: GFM
+plugins:
+  - jekyll-feed
+feed:
+  path: learnings/feed.xml

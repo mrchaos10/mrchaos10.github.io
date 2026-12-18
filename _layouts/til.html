@@ -1,0 +1,25 @@
+---
+layout: learnings
+---
+<article class="card til-post" aria-labelledby="til-title">
+  <div class="card-body">
+    <p class="til-meta">
+      <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%d %b %Y" }}</time>
+      {% for tag in page.tags %}<span class="til-tag">{{ tag }}</span>{% endfor %}
+    </p>
+    <h2 id="til-title" class="til-title">{{ page.title }}</h2>
+    {% if page.takeaway %}<p class="til-takeaway"><strong>Takeaway:</strong> {{ page.takeaway }}</p>{% endif %}
+    <div class="til-body">{{ content }}</div>
+    {% if page.source_url %}
+    <p class="til-source">
+      <i class="fas fa-book-open" aria-hidden="true"></i>
+      <strong>Credit:</strong> I learned this from <a href="{{ page.source_url }}" target="_blank" rel="noopener">{{ page.source_title }}</a>{% if page.source_org %} by {{ page.source_org }}{% endif %}. This note is my own explanation of the idea; read the original for the full story and details.
+    </p>
+    {% endif %}
+  </div>
+  <div class="card-footer til-nav">
+    {% if page.previous %}<a href="{{ page.previous.url }}">&larr; {{ page.previous.title }}</a>{% else %}<span></span>{% endif %}
+    <a href="/learnings/">All learnings</a>
+    {% if page.next %}<a href="{{ page.next.url }}">{{ page.next.title }} &rarr;</a>{% else %}<span></span>{% endif %}
+  </div>
+</article>
