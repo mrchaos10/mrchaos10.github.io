@@ -47,7 +47,7 @@ Uber's answer is a shared service that sits between Kafka and the teams that con
 
 ## Where I came across it
 
-Uber's streaming team wrote about uForwarder, the consumer proxy they built for Kafka and later open-sourced. Their post covers how the proxy spreads work across workers, routes messages by context, and handles delays and stuck messages. It's worth reading in full for the details.
+Uber's engineers wrote about uForwarder, the consumer proxy they built for Kafka and later open-sourced. Their post covers how the proxy spreads work across workers, routes messages by context, and handles delays and stuck messages. It's worth reading in full for the details.
 
 ## When to use it, and when not to
 
